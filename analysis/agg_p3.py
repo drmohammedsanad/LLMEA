@@ -14,7 +14,8 @@ averaged over seeds within a user):
 Baselines (same K): exact top-K, random K profile items, K most similar items.
 Tests (Wilcoxon over users, Holm within dataset x model x LLM):
   grounded vs blind on prec, valid, halluc; LLM vs random and vs similar on prec
-  and rank_after.
+  valid and rank_after; LLM vs exact top-K on valid and rank_after; grounded vs the
+  0.6 expected from copying any 3 of the 5 listed items on prec.
 """
 import glob
 import json
@@ -48,10 +49,13 @@ def load(tag="p3"):
             row = {"dataset": ds, "model": model, "llm": llm, "seed": r["seed"], "user": r["user"],
                    "condition": r["condition"], "parse_ok": float(bool(r.get("parse_ok"))),
                    "n_cited": nc, "halluc": (r.get("n_halluc", 0) / nc) if nc else np.nan,
-                   "prec": r.get("prec_vs_exact", np.nan) if nc else np.nan,
-                   "in_exact_greedy": r.get("in_exact_greedy", np.nan) if nc else np.nan,
-                   "valid": r.get("llm_valid", np.nan) if nc else np.nan,
-                   "rank_after": r.get("llm_rank_after", np.nan) if nc else np.nan,
+                   # denominator K; an answer without any matched item scores 0 and, since
+                   # nothing is deleted, leaves the target at rank 0
+                   "prec": r.get("prec_vs_exact", 0.0),
+                   "in_top5": np.mean([x < 5 for x in r["cited_support_rank"]]) if r.get("cited") else np.nan,
+                   "in_exact_greedy": r.get("in_exact_greedy", np.nan) if r.get("cited") else np.nan,
+                   "valid": r.get("llm_valid", 0) if r.get("cited") else 0,
+                   "rank_after": r.get("llm_rank_after", 0) if r.get("cited") else 0,
                    "support_rank": np.mean(r["cited_support_rank"]) if r.get("cited_support_rank") else np.nan,
                    "genre_wrong": float(len(r.get("genres_wrong_for_target") or []) > 0)
                    if r.get("genres_said") is not None else np.nan,
@@ -65,7 +69,7 @@ def load(tag="p3"):
     return pd.DataFrame(rows)
 
 
-MET = ["parse_ok", "halluc", "prec", "in_exact_greedy", "valid", "rank_after", "support_rank", "genre_wrong",
+MET = ["parse_ok", "halluc", "prec", "in_top5", "in_exact_greedy", "valid", "rank_after", "support_rank", "genre_wrong",
        "exact_valid", "random_valid", "similar_valid", "random_prec", "similar_prec",
        "exact_rank_after", "random_rank_after", "similar_rank_after"]
 
@@ -97,8 +101,14 @@ def main(tag="p3"):
                 recs.append({"test": "grounded - blind", "metric": m, "n": len(x), "a": x.grounded.mean(),
                              "b": x.blind.mean(), "diff": diff.mean(), "p": p})
         for cond, dc in d.groupby("condition"):
-            for bn in ("random", "similar"):
-                for m, bm in [("prec", f"{bn}_prec"), ("rank_after", f"{bn}_rank_after")]:
+            if cond == "grounded":  # copying any 3 of the 5 listed items gives precision 0.6 on average
+                diff = dc.prec - 0.6
+                recs.append({"test": "grounded: LLM - random 3 of the 5 listed", "metric": "prec", "n": len(diff),
+                             "a": dc.prec.mean(), "b": 0.6, "diff": diff.mean(), "p": wilcoxon(diff).pvalue})
+            for bn in ("random", "similar", "exact"):
+                for m, bm in [("prec", f"{bn}_prec"), ("valid", f"{bn}_valid"), ("rank_after", f"{bn}_rank_after")]:
+                    if bn == "exact" and m == "prec":
+                        continue
                     if bm not in dc:
                         continue
                     x = dc[[m, bm]].dropna()

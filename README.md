@@ -77,6 +77,8 @@ Repeat with `--llm qwen2.5:7b` and `--llm mistral:7b`. Then:
 ```
 python analysis/agg_p3.py
 python analysis/tables_p3.py
+python analysis/checks_p3.py
+python analysis/story_p3.py
 ```
 
 ## Outputs
