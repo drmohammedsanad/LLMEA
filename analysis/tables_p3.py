@@ -1,4 +1,4 @@
-"""P3 (UMUAI) tables from analysis/out/p3_*.csv (run agg_p3.py first).
+"""P3 tables from analysis/out/p3_*.csv (run agg_p3.py first).
 
 tables/main.tex     per dataset: the three baselines, then each LLM blind / grounded
 tables/tests.tex    paired differences with Holm-corrected Wilcoxon tests

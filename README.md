@@ -1,15 +1,20 @@
 # Auditing LLM explanations against exact counterfactuals
 
-Code for the paper "Auditing LLM-written explanations of recommendations against exact counterfactuals" (under review).
+Code for the paper "Plausible but unfaithful: an exact counterfactual audit of LLM-written recommendation explanations" (under review).
 
 The scripts ask local open-weight LLMs to explain iALS recommendations, with and without access to the model's exact counterfactual evidence, and score every cited item against that evidence (hallucination, precision, validity of the deletion).
 
-> **Note.** The exact deletion module (`rsbench/cf.py`: exact fold-in after deleting
-> interactions, and the explainers built on it) belongs to a separate method that is
-> still under review. It is not included in this release yet; the module here only
-> contains its interface and raises an error when called, so the experiment scripts
-> that need it cannot run until it is added after that work is published. The models,
-> data preparation, aggregation, tests and table scripts are complete.
+## Exact counterfactual search
+
+`rsbench/cf.py` implements the exact interaction-level counterfactual search used in
+the paper. For a user u and a recommended item t, the user vector is the model's own
+ridge fold-in on u's training profile. Deleting interactions updates its inverse exactly
+by Sherman-Morrison downdates, so every counterfactual score is exact for the fitted item
+factors (no retraining approximation). `explain(..., method="exact_greedy")` removes, at
+each step, the interaction whose exact leave-one-out removal most lowers t's margin to
+the N-th item, and stops when t leaves the top-N. `influence`, `first_order`,
+`similarity` and `random` are the baselines. `check_removal` re-solves a user after
+deleting a given set.
 
 ## Setup
 
@@ -25,6 +30,11 @@ pip install -r requirements.txt
 On Windows with an MKL build of NumPy you may need `set KMP_DUPLICATE_LIB_OK=TRUE`.
 Every script resumes from the result files it finds, so a run can be stopped and
 restarted.
+
+The experiments ran on Windows 11 Pro with an Intel Core i7-14700 (20 cores, 28 threads)
+and 32 GB RAM, CPU only, under Python 3.12.7 (Anaconda) with NumPy 1.26.4 (MKL),
+SciPy 1.13.1, pandas 2.2.2 and Matplotlib 3.9.2. ALS and iALS are implemented in NumPy
+(`rsbench/als.py`); no GPU or recommender library is needed.
 
 ## Data
 

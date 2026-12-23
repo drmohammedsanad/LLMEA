@@ -1,4 +1,4 @@
-"""P3 (UMUAI): when an LLM writes the explanation of a recommendation, how
+"""P3: when an LLM writes the explanation of a recommendation, how
 often is it true?
 
 For each sampled user u and the model's top-1 recommendation t:
